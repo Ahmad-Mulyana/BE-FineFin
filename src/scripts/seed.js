@@ -5,6 +5,56 @@ import config from "../config/index.js";
 import User from "../models/userModel.js";
 import FinancialProfile from "../models/financialProfile.js";
 import Transaction from "../models/Transaction.js";
+import Budget from "../models/Budget.js";
+
+// Menghitung awal & akhir siklus gajian berjalan (selaras dengan logika Sprint 1)
+const getCurrentPaydayCycle = (payday, refDate) => {
+  const year = refDate.getFullYear();
+  const month = refDate.getMonth();
+  const maxDaysCurrent = new Date(year, month + 1, 0).getDate();
+  const currentCycleDay = Math.min(payday, maxDaysCurrent);
+
+  let startYear = year;
+  let startMonth = month;
+  if (refDate.getDate() < currentCycleDay) {
+    startMonth -= 1;
+    if (startMonth < 0) {
+      startMonth = 11;
+      startYear -= 1;
+    }
+  }
+
+  const maxDaysStart = new Date(startYear, startMonth + 1, 0).getDate();
+  const startDate = new Date(
+    startYear,
+    startMonth,
+    Math.min(payday, maxDaysStart),
+    0,
+    0,
+    0,
+    0
+  );
+
+  let endMonth = startMonth + 1;
+  let endYear = startYear;
+  if (endMonth > 11) {
+    endMonth = 0;
+    endYear += 1;
+  }
+
+  const maxDaysEnd = new Date(endYear, endMonth + 1, 0).getDate();
+  const endDate = new Date(
+    endYear,
+    endMonth,
+    Math.min(payday, maxDaysEnd),
+    0,
+    0,
+    0,
+    0
+  );
+
+  return { startDate, endDate };
+};
 
 const runSeed = async () => {
   // 1. Pengaman agar seed tidak pernah jalan di production
@@ -33,6 +83,9 @@ const runSeed = async () => {
       );
     }
 
+    // Pastikan unique compound index Budget sudah aktif di MongoDB
+    await Budget.init();
+
     const dummyUsers = [
       { username: "rina_test", email: "rina.test@example.com" },
       { username: "budi_test", email: "budi.test@example.com" },
@@ -44,6 +97,7 @@ const runSeed = async () => {
     const oldIds = oldUsers.map((u) => u._id);
 
     if (oldIds.length > 0) {
+      await Budget.deleteMany({ userId: { $in: oldIds } });
       await Transaction.deleteMany({ userId: { $in: oldIds } });
       await FinancialProfile.deleteMany({ userId: { $in: oldIds } });
       await User.deleteMany({ _id: { $in: oldIds } });
@@ -91,7 +145,7 @@ const runSeed = async () => {
       },
     ]);
 
-    // 6. Buat transaksi dummy pada tanggal hari ini agar selalu masuk siklus berjalan
+    // 6. Buat transaksi dummy pada hari ini agar selalu masuk siklus berjalan
     const now = new Date();
     const today = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 9, 0, 0);
 
@@ -102,6 +156,24 @@ const runSeed = async () => {
         tipeTransaksi: "Pengeluaran",
         nominal: 25000,
         kategori: "Makanan",
+        metodePembayaran: "E-Wallet",
+        tanggal: today,
+      },
+      {
+        userId: userA._id,
+        namaTransaksi: "Belanja Bulanan",
+        tipeTransaksi: "Pengeluaran",
+        nominal: 420000,
+        kategori: "Belanja",
+        metodePembayaran: "Transfer Bank",
+        tanggal: today,
+      },
+      {
+        userId: userA._id,
+        namaTransaksi: "Tiket Konser & Nongkrong",
+        tipeTransaksi: "Pengeluaran",
+        nominal: 250000,
+        kategori: "Hiburan",
         metodePembayaran: "E-Wallet",
         tanggal: today,
       },
@@ -125,10 +197,46 @@ const runSeed = async () => {
       },
     ]);
 
+    // 7. Buat data dummy Budget untuk menguji 3 status progress bar & isolasi antar-user
+    const cycleA = getCurrentPaydayCycle(25, today);
+    const cycleB = getCurrentPaydayCycle(1, today);
+
+    const budgets = await Budget.insertMany([
+      {
+        userId: userA._id,
+        kategori: "Makanan",
+        batasNominal: 500000,
+        periodeAwal: cycleA.startDate,
+        periodeAkhir: cycleA.endDate,
+      },
+      {
+        userId: userA._id,
+        kategori: "Belanja",
+        batasNominal: 500000,
+        periodeAwal: cycleA.startDate,
+        periodeAkhir: cycleA.endDate,
+      },
+      {
+        userId: userA._id,
+        kategori: "Hiburan",
+        batasNominal: 200000,
+        periodeAwal: cycleA.startDate,
+        periodeAkhir: cycleA.endDate,
+      },
+      {
+        userId: userB._id,
+        kategori: "Transportasi",
+        batasNominal: 200000,
+        periodeAwal: cycleB.startDate,
+        periodeAkhir: cycleB.endDate,
+      },
+    ]);
+
     console.log(`Seed berhasil di database "${dbName}".`);
     console.log(`User A: ${userA.email} (ID: ${userA._id})`);
     console.log(`User B: ${userB.email} (ID: ${userB._id})`);
     console.log(`Total transaksi dummy: ${transactions.length}`);
+    console.log(`Total budget dummy: ${budgets.length}`);
   } finally {
     await mongoose.disconnect();
   }
@@ -137,4 +245,4 @@ const runSeed = async () => {
 runSeed().catch((err) => {
   console.error("Seed gagal:", err.message);
   process.exit(1);
-});``
+});
