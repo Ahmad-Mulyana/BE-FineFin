@@ -1,0 +1,39 @@
+$kind: http-request
+url: http://localhost:5000/api/onboarding
+method: POST
+body:
+  type: json
+  content: "{\r
+
+    \  \"impian\": \"Dana Darurat\",\r
+
+    \  \"financialProfile\": {\r
+
+    \    \"pemasukan\": 5000000,\r
+
+    \    \"tanggalGajian\": 31,\r
+
+    \    \"tagihan\": {\r
+
+    \      \"nama\": \"Listrik & Internet\",\r
+
+    \      \"nominal\": 500000\r
+
+    \    },\r
+
+    \    \"cicilan\": {\r
+
+    \      \"nama\": \"Cicilan Motor\",\r
+
+    \      \"nominal\": 1000000\r
+
+    \    },\r
+
+    \    \"targetTabungan\": 1000000\r
+
+    \  },\r
+
+    \  \"riskProfile\": [2, 2, 3, 2, 3]\r
+
+    }"
+order: 3000

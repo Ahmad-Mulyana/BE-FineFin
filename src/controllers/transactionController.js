@@ -1,18 +1,9 @@
 import transactionService from "../services/transactionService.js";
 
-export const createTransaction = async (req, res) => {
+export const createTransaction = async (req, res, next) => {
   try {
     const userId = req.user.id;
-    const { namaTransaksi, tipeTransaksi,nominal, kategori, metodePembayaran, tanggal } = req.body;
-
-    const newTransaction = await transactionService.addTransaction(userId, {
-      namaTransaksi,
-      tipeTransaksi,
-      nominal,
-      kategori,
-      metodePembayaran,
-      tanggal,
-    });
+    const newTransaction = await transactionService.addTransaction(userId, req.body);
 
     return res.status(201).json({
       success: true,
@@ -20,109 +11,83 @@ export const createTransaction = async (req, res) => {
       data: newTransaction,
     });
   } catch (error) {
-    console.error("Error BE2 Transaction Controller:", error.message);
-    if (error.message.includes("Validasi")) {
-      return res.status(400).json({ success: false, message: error.message });
-    }
-    return res.status(500).json({ success: false, message: "Terjadi kesalahan pada server." });
+    return next(error);
   }
 };
 
-//Controller untuk GET Riwayat Transaksi
-export const getTransactions = async (req, res) => {
-    try {
-        const userId = req.user.id; // Diambil dari token JWT
+export const getTransactions = async (req, res, next) => {
+  try {
+    const userId = req.user.id;
+    const transactions = await transactionService.getTransactions(userId);
 
-        // Tarik data dari Service
-        const transactions = await transactionService.getTransactions(userId);
-
-        return res.status(200).json({
-            success: true,
-            message: "Data riwayat transaksi berhasil diambil!",
-            data: transactions
-        });
-    } catch (error) {
-        console.error("Error BE2 GET Transaction:", error.message);
-        return res.status(500).json({ success: false, message: "Gagal mengambil data dari server." });
-    }
+    return res.status(200).json({
+      success: true,
+      message: "Data riwayat transaksi berhasil diambil!",
+      data: transactions,
+    });
+  } catch (error) {
+    return next(error);
+  }
 };
 
-//Controller untuk DELETE riwayat transaksi
-export const  deleteTransaction = async (req, res) => {
-  try{
+export const deleteTransaction = async (req, res, next) => {
+  try {
     const userId = req.user.id;
-    const transactionId = req.params.id; //diambil dr parameter URL: /api/transaction/:id
+    const transactionId = req.params.id;
 
     await transactionService.deleteTransaction(transactionId, userId);
 
     return res.status(200).json({
-      success:true,
-      message:"Data transaksi berhasil dihapus!"
+      success: true,
+      message: "Data transaksi berhasil dihapus!",
     });
-  }catch (error) {
-    console.error("Error BE2 DELETE Transaction:",error.message);
-
-    //membedakan error validasi/not found dengan error server
-    if (error.message.includes("Tidak Ditemukan")||
-  error.message.includes("Validasi")){
-    return res.status(404).json({success: false, message: error.message});
-  }
-
-  return res.status(500).json({success:false, message:"Terjadi Kesalahan pada server saat menghapus data!"});
+  } catch (error) {
+    return next(error);
   }
 };
 
-export const updateTransaction = async (req, res) => {
+export const updateTransaction = async (req, res, next) => {
   try {
     const userId = req.user.id;
-    const transactionId = req.params.id; // Diambil dari /api/transaction/:id
+    const transactionId = req.params.id;
     const { namaTransaksi, tipeTransaksi, nominal, kategori, metodePembayaran, tanggal } = req.body;
 
-    // Kumpulkan data yang ingin di-update
+    // Whitelist field yang boleh diubah agar userId tidak bisa dimanipulasi
     const updateData = {};
-    if (namaTransaksi) updateData.namaTransaksi = namaTransaksi;
-    if (tipeTransaksi) updateData.tipeTransaksi = tipeTransaksi;
-    if (nominal) updateData.nominal = nominal;
-    if (kategori) updateData.kategori = kategori;
-    if (metodePembayaran) updateData.metodePembayaran = metodePembayaran;
-    if (tanggal) updateData.tanggal = tanggal;
+    if (namaTransaksi !== undefined) updateData.namaTransaksi = namaTransaksi;
+    if (tipeTransaksi !== undefined) updateData.tipeTransaksi = tipeTransaksi;
+    if (nominal !== undefined) updateData.nominal = nominal;
+    if (kategori !== undefined) updateData.kategori = kategori;
+    if (metodePembayaran !== undefined) updateData.metodePembayaran = metodePembayaran;
+    if (tanggal !== undefined) updateData.tanggal = tanggal;
 
-    const updatedTransaction = await transactionService.editTransaction(transactionId, userId, updateData);
+    const updatedTransaction = await transactionService.editTransaction(
+      transactionId,
+      userId,
+      updateData
+    );
 
     return res.status(200).json({
       success: true,
       message: "Data transaksi berhasil diperbarui!",
-      data: updatedTransaction
+      data: updatedTransaction,
     });
   } catch (error) {
-    console.error("Error BE2 UPDATE Transaction:", error.message);
-    if (error.message.includes("Ditemukan")) {
-      return res.status(404).json({ success: false, message: error.message });
-    }
-    if (error.message.includes("Validasi")) {
-      return res.status(400).json({ success: false, message: error.message });
-    }
-    return res.status(500).json({ success: false, message: "Terjadi kesalahan pada server saat memperbarui data." });
+    return next(error);
   }
 };
-// TAMBAHKAN INI di paling bawah:
 
-export const getSummary = async (req, res) => {
+export const getSummary = async (req, res, next) => {
   try {
-    const userId = req.user.id; // Diambil dari middleware protect
-
+    const userId = req.user.id;
     const summary = await transactionService.getTransactionSummary(userId);
 
     return res.status(200).json({
       success: true,
       message: "Data ringkasan keuangan berhasil dihitung!",
-      data: summary
+      data: summary,
     });
   } catch (error) {
-    console.error("Error BE2 GET Summary:", error.message);
-    return res.status(500).json({ 
-      success: false, 
-      message: "Terjadi kesalahan saat menghitung ringkasan keuangan." 
-    });
+    return next(error);
   }
 };

@@ -1,7 +1,7 @@
 // routes/financialRoutes.js
 import express from 'express';
-import { createOnboarding } from '../controllers/onboardingController.js'; // KUNCI: Jangan lupa pakai .js di akhir kalau ES Modules!
-import { protect } from '../middlewares/authMiddleware.js'; // Sesuaikan nama file middleware JWT kalian
+import { createOnboarding } from '../controllers/onboardingController.js';
+import { protect } from '../middlewares/authMiddleware.js'; 
 
 const router = express.Router();
 
