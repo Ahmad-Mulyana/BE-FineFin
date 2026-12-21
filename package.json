@@ -2,10 +2,10 @@
   "name": "be-finefin",
   "version": "1.0.0",
   "description": "",
-  "main": "server.ts",
+  "main": "src/server.js",
   "type": "module",
   "scripts": {
-    "start": "ts-node server.js",
+    "start": "node src/server.js",
     "dev": "nodemon src/server.js"
   },
   "keywords": [],

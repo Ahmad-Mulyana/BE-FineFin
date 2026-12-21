@@ -4,14 +4,22 @@ import config from "./config/index.js";
 
 const app = createApp();
 
-mongoose.connect(config.mongoDbUrl)
-  .then(() => console.log("Koneksi ke MongoDB Berhasil!"))
-  .catch(err => console.error(err));
-
 app.get("/", (req, res) => {
   res.send("Server Backend Keuangan Aktif dan Berjalan!");
 });
 
-app.listen(config.port || 5000, () => {
-  console.log(`Server berjalan di http://localhost:${config.port || 5000}`);
-});
+try {
+  await mongoose.connect(config.mongoDbUrl);
+  console.log("Koneksi ke MongoDB Berhasil!");
+
+  app.listen(config.port, (error) => {
+    if (error) {
+      console.error("Gagal menjalankan server:", error.message);
+      process.exit(1);
+    }
+    console.log(`Server berjalan di http://localhost:${config.port}`);
+  });
+} catch (error) {
+  console.error("Gagal terhubung ke MongoDB:", error.message);
+  process.exit(1);
+}
