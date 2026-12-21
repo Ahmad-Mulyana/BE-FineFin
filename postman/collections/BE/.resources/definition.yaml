@@ -3,9 +3,12 @@ variables:
   - key: json_web_token_003o
     secret: true
     disabled: false
+  - key: json_web_token_162z
+    secret: true
+    disabled: false
 auth:
   - id: 7576da6e-5792-4f1a-bbc5-c53831dd8d78
     type: bearer
     name: Bearer Token
     credentials:
-      token: "{{json_web_token_003o}}"
+      token: "{{json_web_token_162z}}"
