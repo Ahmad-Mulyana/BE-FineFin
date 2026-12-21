@@ -1,15 +1,9 @@
-import mongoose from "mongoose";
-import createApp from "./app.js";
+import app from "./app.js";
 import config from "./config/index.js";
-
-const app = createApp();
-
-app.get("/", (req, res) => {
-  res.send("Server Backend Keuangan Aktif dan Berjalan!");
-});
+import { connectDatabase } from "./config/database.js";
 
 try {
-  await mongoose.connect(config.mongoDbUrl);
+  await connectDatabase();
   console.log("Koneksi ke MongoDB Berhasil!");
 
   app.listen(config.port, (error) => {
