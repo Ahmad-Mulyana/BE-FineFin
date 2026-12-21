@@ -6,6 +6,8 @@ import User from "../models/userModel.js";
 import FinancialProfile from "../models/financialProfile.js";
 import Transaction from "../models/Transaction.js";
 import Budget from "../models/Budget.js";
+import FinancialGoal from "../models/FinancialGoal.js";
+import GoalContribution from "../models/GoalContribution.js";
 
 // Menghitung awal & akhir siklus gajian berjalan (selaras dengan logika Sprint 1)
 const getCurrentPaydayCycle = (payday, refDate) => {
@@ -56,6 +58,12 @@ const getCurrentPaydayCycle = (payday, refDate) => {
   return { startDate, endDate };
 };
 
+const addDays = (baseDate, days) => {
+  const result = new Date(baseDate);
+  result.setDate(result.getDate() + days);
+  return result;
+};
+
 const runSeed = async () => {
   // 1. Pengaman agar seed tidak pernah jalan di production
   if (process.env.NODE_ENV === "production") {
@@ -83,8 +91,12 @@ const runSeed = async () => {
       );
     }
 
-    // Pastikan unique compound index Budget sudah aktif di MongoDB
-    await Budget.init();
+    // Pastikan index koleksi Sprint 2 & 3 sudah aktif di MongoDB
+    await Promise.all([
+      Budget.init(),
+      FinancialGoal.init(),
+      GoalContribution.init(),
+    ]);
 
     const dummyUsers = [
       { username: "rina_test", email: "rina.test@example.com" },
@@ -92,11 +104,13 @@ const runSeed = async () => {
     ];
     const dummyEmails = dummyUsers.map((u) => u.email);
 
-    // 3. Hapus HANYA data milik akun dummy lama agar aman dijalankan berulang kali
+    // 3. Hapus HANYA data milik akun dummy lama (mulai dari child collection dulu)
     const oldUsers = await User.find({ email: { $in: dummyEmails } }).select("_id");
     const oldIds = oldUsers.map((u) => u._id);
 
     if (oldIds.length > 0) {
+      await GoalContribution.deleteMany({ userId: { $in: oldIds } });
+      await FinancialGoal.deleteMany({ userId: { $in: oldIds } });
       await Budget.deleteMany({ userId: { $in: oldIds } });
       await Transaction.deleteMany({ userId: { $in: oldIds } });
       await FinancialProfile.deleteMany({ userId: { $in: oldIds } });
@@ -197,7 +211,7 @@ const runSeed = async () => {
       },
     ]);
 
-    // 7. Buat data dummy Budget untuk menguji 3 status progress bar & isolasi antar-user
+    // 7. Buat data dummy Budget (Sprint 2)
     const cycleA = getCurrentPaydayCycle(25, today);
     const cycleB = getCurrentPaydayCycle(1, today);
 
@@ -232,15 +246,123 @@ const runSeed = async () => {
       },
     ]);
 
+    // 8. Buat data dummy FinancialGoal & GoalContribution (Sprint 3)
+    const [goalDanaDarurat, goalHeadphone, goalLiburan, goalMotor] =
+      await FinancialGoal.insertMany([
+        {
+          userId: userA._id,
+          namaTujuan: "Dana Darurat",
+          nominalTarget: 6000000,
+          tabunganTerkumpul: 2000000,
+          tanggalTarget: addDays(today, 180),
+        },
+        {
+          userId: userA._id,
+          namaTujuan: "Beli Headphone Wireless",
+          nominalTarget: 1500000,
+          tabunganTerkumpul: 1500000,
+          tanggalTarget: addDays(today, 60),
+        },
+        {
+          userId: userA._id,
+          namaTujuan: "Liburan Akhir Tahun",
+          nominalTarget: 3000000,
+          tabunganTerkumpul: 1200000,
+          tanggalTarget: addDays(today, -14),
+        },
+        {
+          userId: userB._id,
+          namaTujuan: "Beli Motor Bekas",
+          nominalTarget: 12000000,
+          tabunganTerkumpul: 3000000,
+          tanggalTarget: addDays(today, 240),
+        },
+      ]);
+
+    const contributions = await GoalContribution.insertMany([
+      // Dana Darurat (1.500.000 + 750.000 - 250.000 = 2.000.000)
+      {
+        userId: userA._id,
+        goalId: goalDanaDarurat._id,
+        tipe: "Setor",
+        nominal: 1500000,
+        catatan: "Tabungan awal",
+        tanggal: addDays(today, -40),
+      },
+      {
+        userId: userA._id,
+        goalId: goalDanaDarurat._id,
+        tipe: "Setor",
+        nominal: 750000,
+        catatan: "Sisihan gaji bulanan",
+        tanggal: addDays(today, -15),
+      },
+      {
+        userId: userA._id,
+        goalId: goalDanaDarurat._id,
+        tipe: "Tarik",
+        nominal: 250000,
+        catatan: "Servis motor mendadak",
+        tanggal: addDays(today, -5),
+      },
+      // Beli Headphone Wireless (800.000 + 700.000 = 1.500.000)
+      {
+        userId: userA._id,
+        goalId: goalHeadphone._id,
+        tipe: "Setor",
+        nominal: 800000,
+        catatan: "Tabungan awal",
+        tanggal: addDays(today, -30),
+      },
+      {
+        userId: userA._id,
+        goalId: goalHeadphone._id,
+        tipe: "Setor",
+        nominal: 700000,
+        catatan: "Bonus freelance",
+        tanggal: addDays(today, -3),
+      },
+      // Liburan Akhir Tahun (900.000 + 300.000 = 1.200.000)
+      {
+        userId: userA._id,
+        goalId: goalLiburan._id,
+        tipe: "Setor",
+        nominal: 900000,
+        catatan: "Tabungan awal",
+        tanggal: addDays(today, -50),
+      },
+      {
+        userId: userA._id,
+        goalId: goalLiburan._id,
+        tipe: "Setor",
+        nominal: 300000,
+        catatan: "Uang kembalian proyek",
+        tanggal: addDays(today, -25),
+      },
+      // Beli Motor Bekas - User B (3.000.000)
+      {
+        userId: userB._id,
+        goalId: goalMotor._id,
+        tipe: "Setor",
+        nominal: 3000000,
+        catatan: "Tabungan awal",
+        tanggal: addDays(today, -20),
+      },
+    ]);
+
     console.log(`Seed berhasil di database "${dbName}".`);
     console.log(`User A: ${userA.email} (ID: ${userA._id})`);
     console.log(`User B: ${userB.email} (ID: ${userB._id})`);
     console.log(`Total transaksi dummy: ${transactions.length}`);
     console.log(`Total budget dummy: ${budgets.length}`);
+    console.log(`Total financial goal dummy: ${goalsCountSummary(goalDanaDarurat, goalHeadphone, goalLiburan, goalMotor)}`);
+    console.log(`Total riwayat kontribusi dummy: ${contributions.length}`);
   } finally {
     await mongoose.disconnect();
   }
 };
+
+const goalsCountSummary = (...goals) => goals.length;
 
 runSeed().catch((err) => {
   console.error("Seed gagal:", err.message);
