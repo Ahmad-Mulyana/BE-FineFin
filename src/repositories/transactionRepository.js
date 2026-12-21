@@ -222,12 +222,84 @@ const updateTransactionByIdAndUser = async (
   );
 };
 
+// ===============================
+// TOTAL PENGELUARAN PER KATEGORI
+// (Sprint 2 - Budget Planner)
+// ===============================
+const getExpenseTotalByCategory = async (
+  userId,
+  kategori,
+  startDate,
+  endDate,
+) => {
+  if (!mongoose.Types.ObjectId.isValid(userId)) {
+    return 0;
+  }
+
+  const normalizedCategory =
+    typeof kategori === "string" ? kategori.trim() : "";
+  if (!normalizedCategory) {
+    return 0;
+  }
+
+  const match = {
+    userId: new mongoose.Types.ObjectId(userId),
+    tipeTransaksi: "Pengeluaran",
+    kategori: normalizedCategory,
+  };
+
+  if (startDate !== undefined && startDate !== null) {
+    const start = startDate instanceof Date ? startDate : new Date(startDate);
+    if (!Number.isFinite(start.getTime())) {
+      const error = new Error("Validasi: Tanggal awal periode tidak valid");
+      error.statusCode = 400;
+      throw error;
+    }
+    match.tanggal = { $gte: start };
+  }
+
+  if (endDate !== undefined && endDate !== null) {
+    const end = endDate instanceof Date ? endDate : new Date(endDate);
+    if (!Number.isFinite(end.getTime())) {
+      const error = new Error("Validasi: Tanggal akhir periode tidak valid");
+      error.statusCode = 400;
+      throw error;
+    }
+    match.tanggal = { ...match.tanggal, $lt: end };
+  }
+
+  if (
+    match.tanggal?.$gte &&
+    match.tanggal?.$lt &&
+    match.tanggal.$lt.getTime() <= match.tanggal.$gte.getTime()
+  ) {
+    const error = new Error(
+      "Validasi: Tanggal akhir periode harus lebih besar dari tanggal awal",
+    );
+    error.statusCode = 400;
+    throw error;
+  }
+
+  const result = await Transaction.aggregate([
+    { $match: match },
+    {
+      $group: {
+        _id: null,
+        total: { $sum: "$nominal" },
+      },
+    },
+  ]);
+
+  return result.length ? result[0].total : 0;
+};
+
 export default {
   saveTransaction,
   getTransactionsByUserId,
   getAdditionalIncomeSummary,
   getExpenseSummary,
   getExpenseCategorySummary,
+  getExpenseTotalByCategory,
   deleteTransactionByIdAndUser,
   updateTransactionByIdAndUser,
 };
