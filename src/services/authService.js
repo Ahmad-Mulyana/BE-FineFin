@@ -43,17 +43,17 @@ const login = async (data) => {
   // 1. Cari user berdasarkan email
   const user = await User.findOne({ email });
   if (!user) {
-    return res
-      .status(400)
-      .json({ message: "Gagal: Email atau kata sandi salah!" });
+    const err = new Error("Gagal: Email atau kata sandi salah!");
+    err.statusCode = 401;
+    throw err;
   }
 
   // 2. Bandingkan password yang diketik dengan yang ada di database
   const isMatch = await bcrypt.compare(password, user.password);
   if (!isMatch) {
-    return res
-      .status(400)
-      .json({ message: "Gagal: Email atau kata sandi salah!" });
+    const err = new Error("Gagal: Email atau kata sandi salah!");
+    err.statusCode = 401;
+    throw err;
   }
 
   // 3. Jika cocok, buatkan token JWT
