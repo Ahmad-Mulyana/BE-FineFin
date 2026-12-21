@@ -1,4 +1,21 @@
 $kind: http-request
-url: ""
+url: http://localhost:5000/api/robo-advisor/projection
 method: GET
+body:
+  type: json
+  content: "{\r
+
+    \  \"namaTransaksi\": \"Makan Siang\",\r
+
+    \  \"tipeTransaksi\": \"Pengeluaran\",\r
+
+    \  \"nominal\": 500000,\r
+
+    \  \"kategori\": \"Makanan\",\r
+
+    \  \"metodePembayaran\": \"QRIS\",\r
+
+    \  \"tanggal\": \"2026-12-21\"\r
+
+    }"
 order: 6000
