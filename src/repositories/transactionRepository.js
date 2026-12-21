@@ -1,11 +1,40 @@
 import mongoose from "mongoose";
 import Transaction from "../models/Transaction.js";
 
+// Daftar field transaksi yang boleh ditulis oleh pengguna
+const ALLOWED_TRANSACTION_FIELDS = [
+  "namaTransaksi",
+  "nominal",
+  "kategori",
+  "tipeTransaksi",
+  "metodePembayaran",
+  "tanggal",
+];
+
+// Menyaring object input agar hanya field yang diizinkan yang lolos
+const pickAllowedTransactionFields = (data) => {
+  if (!data || typeof data !== "object" || Array.isArray(data)) {
+    return {};
+  }
+
+  const sanitized = {};
+  for (const field of ALLOWED_TRANSACTION_FIELDS) {
+    if (Object.hasOwn(data, field) && data[field] !== undefined) {
+      sanitized[field] = data[field];
+    }
+  }
+  return sanitized;
+};
+
 // ===============================
 // SAVE TRANSACTION
 // ===============================
 const saveTransaction = async (transactionData) => {
-  const newRecord = new Transaction(transactionData);
+  const sanitizedData = pickAllowedTransactionFields(transactionData);
+  const newRecord = new Transaction({
+    ...sanitizedData,
+    userId: transactionData?.userId,
+  });
   return await newRecord.save();
 };
 
@@ -51,15 +80,11 @@ const getAdditionalIncomeSummary = async (userId, startDate, endDate) => {
   }
 
   const result = await Transaction.aggregate([
-    {
-      $match: match,
-    },
+    { $match: match },
     {
       $group: {
         _id: null,
-        total: {
-          $sum: "$nominal",
-        },
+        total: { $sum: "$nominal" },
       },
     },
   ]);
@@ -88,15 +113,11 @@ const getExpenseSummary = async (userId, startDate, endDate) => {
   }
 
   const result = await Transaction.aggregate([
-    {
-      $match: match,
-    },
+    { $match: match },
     {
       $group: {
         _id: null,
-        total: {
-          $sum: "$nominal",
-        },
+        total: { $sum: "$nominal" },
       },
     },
   ]);
@@ -126,15 +147,11 @@ const getExpenseCategorySummary = async (userId, startDate, endDate) => {
   }
 
   return await Transaction.aggregate([
-    {
-      $match: match,
-    },
+    { $match: match },
     {
       $group: {
         _id: "$kategori",
-        total: {
-          $sum: "$nominal",
-        },
+        total: { $sum: "$nominal" },
       },
     },
     {
@@ -145,9 +162,7 @@ const getExpenseCategorySummary = async (userId, startDate, endDate) => {
       },
     },
     {
-      $sort: {
-        total: -1,
-      },
+      $sort: { total: -1 },
     },
   ]);
 };
@@ -156,6 +171,13 @@ const getExpenseCategorySummary = async (userId, startDate, endDate) => {
 // DELETE TRANSACTION
 // ===============================
 const deleteTransactionByIdAndUser = async (transactionId, userId) => {
+  if (
+    !mongoose.Types.ObjectId.isValid(transactionId) ||
+    !mongoose.Types.ObjectId.isValid(userId)
+  ) {
+    return null;
+  }
+
   return await Transaction.findOneAndDelete({
     _id: transactionId,
     userId,
@@ -170,14 +192,31 @@ const updateTransactionByIdAndUser = async (
   userId,
   updateData,
 ) => {
+  if (
+    !mongoose.Types.ObjectId.isValid(transactionId) ||
+    !mongoose.Types.ObjectId.isValid(userId)
+  ) {
+    return null;
+  }
+
+  const sanitizedData = pickAllowedTransactionFields(updateData);
+
+  if (Object.keys(sanitizedData).length === 0) {
+    const error = new Error(
+      "Validasi: Tidak ada field valid yang dapat diperbarui (userId tidak boleh diubah)",
+    );
+    error.statusCode = 400;
+    throw error;
+  }
+
   return await Transaction.findOneAndUpdate(
     {
       _id: transactionId,
       userId: userId,
     },
-    updateData,
+    { $set: sanitizedData },
     {
-      new: true, // mengembalikan data terbaru
+      returnDocument: "after", // mengembalikan dokumen terbaru setelah diupdate
       runValidators: true, // tetap menjalankan validasi schema
     },
   );
